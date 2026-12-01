@@ -59,7 +59,8 @@ def train_archetype_model (name="decks"):
     val_pred = search.predict(X_val)
     # report best params
     print(f"recommender: best params {search.best_params_}, cv macro F1 {search.best_score_:.3f}")
-    print(f"recommender: val accuracy {accuracy_score(y_val, val_pred):.3f}, macro F1 {f1_score(y_val, val_pred, average='macro'):.3f}")
+    print(f"recommender: val accuracy {accuracy_score(y_val, val_pred):.3f}, macro F1 "
+        f"{f1_score(y_val, val_pred, average='macro'):.3f}")
     
     # train the random forest classifier
     model = RandomForestClassifier(n_estimators=300, class_weight="balanced", 
@@ -69,8 +70,9 @@ def train_archetype_model (name="decks"):
     test_pred = model.predict(X_test)
     
     # test the model against the baseline
-    print(f"recommender: test accuracy {accuracy_score(y_test, test_pred):.3f} (with majority baseline {baseline:.3f}), "
-          f"macro F1 {f1_score(y_test, test_pred, average='macro'):.3f}")
+    print(f"recommender: test accuracy {accuracy_score(y_test, test_pred):.3f} "
+        f"(with majority baseline {baseline:.3f}), macro F1 "
+        f"{f1_score(y_test, test_pred, average='macro'):.3f}")
     
     # write the configuration
     config.MODELS_DIR.mkdir(parents=True, exist_ok=True)
@@ -100,13 +102,16 @@ class Recommender:
         if self.deck_matrix is not None:
             archetype = self.archetype_for(counter_el)
             if archetype is not None:
-                return self.result(counter_el, archetype, self.typical_deck(archetype), reason=reason)
+                return self.result(counter_el, archetype, self.typical_deck(archetype), 
+                    reason=reason)
         
-        return self.result(counter_el, None, self.build_deck(counter_el, enemy_element), reason=reason)
+        return self.result(counter_el, None, self.build_deck(counter_el, enemy_element), 
+            reason=reason)
             
     # determines who we are playing against
     def read_enemy(self, enemy_card_ids, enemy_features):
-        #returns Series archetype -> probability or None when there is no deck data to base a decision off of
+        #returns Series archetype -> probability or None when there is no deck data to base 
+        #   a decision off of
         if self.model is not None and enemy_features is not None:
             X = enemy_features.reindex(columns=self.model.feature_names_in_, fill_value=0)
             return pd.Series(self.model.predict_proba(X)[0], index=self.model.classes_)
@@ -114,7 +119,8 @@ class Recommender:
             # scout mode: share each archetype's decks that play the cards
             known = [c for c in enemy_card_ids if c in self.deck_matrix.columns]
             if known:
-                seen = (self.deck_matrix[known] > 0).mean(axis=1).groupby(self.deck_matrix["label"]).mean()
+                seen = (self.deck_matrix[known] > 0).mean(axis=1).groupby(self.deck_matrix["label"]
+                    ).mean()
                 if seen.sum() > 0:
                     return seen / seen.sum()
         
@@ -123,13 +129,15 @@ class Recommender:
         
     # determine counter from scraped win rates
     def counter_from_matchups(self, enemy_probs):
-        table = self.matchups.pivot_table(index="archetype_a", columns="archetype_b", values="win_rate_a")
+        table = self.matchups.pivot_table(index="archetype_a", columns="archetype_b", 
+            values="win_rate_a")
         table = table.reindex(columns=enemy_probs.index).fillna(0.5)    # unknown matchup = coin flip
         expected = table.mul(enemy_probs, axis=1).sum(axis=1) / enemy_probs.sum()
         best = expected.idxmax()
         enemy = enemy_probs.idxmax()
         counter_el = self.archetypes.set_index("archetype").loc[best, "main_element"]
-        reason = f"Most likely facing {enemy} ({enemy_probs.max():.0%}). {best} wins about {expected[best]:.0%} of those games."
+        reason = (f"Most likely facing {enemy} ({enemy_probs.max():.0%}). {best} " 
+            f"wins about {expected[best]:.0%} of those games.")
         return self.result(counter_el, best, self.typical_deck(best), 
                            win_prob=float(expected[best]), 
                            confidence=float(enemy_probs.max()), reason=reason)
@@ -148,8 +156,8 @@ class Recommender:
         reason = None
         if len(seen):
             hits = int((seen["weakness"] == best).sum())
-            reason = (f"{hits} of the {len(seen)} enemy Pokemon you saw are weask to {best.capitalize()}."
-                      if hits else None)
+            reason = (f"{hits} of the {len(seen)} enemy Pokemon you saw are weask to "
+                f"{best.capitalize()}." if hits else None)
         return best, reason
     
     # determines the strength of a pool of cards
@@ -159,7 +167,8 @@ class Recommender:
     
     # generates a typical deck based on the deck's archetype
     def typical_deck(self, archetype):
-        rows = self.deck_matrix[self.deck_matrix["label"] == archetype].drop(columns=["id", "label"])
+        rows = self.deck_matrix[self.deck_matrix["label"] == archetype].drop(
+            columns=["id", "label"])
         best = ((rows - rows.mean()) ** 2).sum(axis=1).idxmin()
         deck = rows.loc[best]
         return self.order([(cid, int(n)) for cid, n in deck[deck > 0].items()])
@@ -196,7 +205,8 @@ class Recommender:
         n_lines = 0
         # populate deck with valid evolution lines
         for _, line in self.evolution_lines(element, enemy_element):
-            if any(cid in deck for cid in line) or sum(deck.values()) + 2 * len(line) > MAX_POKEMON:
+            if any(cid in deck for cid in line) or (sum(deck.values()) + 2 * 
+                len(line) > MAX_POKEMON):
                 continue
             deck.update({cid: 2 for cid in line})
             n_lines += 1
@@ -205,7 +215,8 @@ class Recommender:
         # get the staple cards and modify them
         staples = list(STAPLES)
         
-        if any(len(line) == 3 for _, line in self.evolution_lines(element, None) if line[-1] in deck):
+        if any(len(line) == 3 for _, line in self.evolution_lines(element, None) 
+               if line[-1] in deck):
             staples.insert(2, "rare candy")
         for key in staples:
             if key in self.lookup.index and sum(deck.values()) < config.DECK_SIZE:
@@ -249,7 +260,8 @@ def load_recommender():
                        archetypes=read(config.ARCHETYPES_CSV),
                        deck_matrix=read(config.DECK_MATRIX_CSV),
                        matchups=read(config.MATCHUPS_CLEAN_CSV),
-                       model=joblib.load(config.ARCHETYPE_MODEL) if config.ARCHETYPE_MODEL.exists() else None)
+                       model=joblib.load(config.ARCHETYPE_MODEL) if config.ARCHETYPE_MODEL.exists()
+                        else None)
 
 # global model object
 _recommender = None
