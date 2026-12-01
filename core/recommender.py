@@ -17,9 +17,10 @@ Description:
 
 import joblib
 import pandas as pd
+import numpy as np
 from sklearn.dummy import DummyClassifier
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metric import accuracy_score, f1_score
+from sklearn.metrics import accuracy_score, f1_score
 from sklearn.model_selection import GridSearchCV, PredefinedSplit
 
 from core import config
@@ -89,7 +90,7 @@ class Recommender:
         self.model = model                          # archetype classifier on deck features
         
     # determine a counter for an enemy deck
-    def counter(self, enemy_element, enemy_card_ids, enemy_features=None):
+    def counter(self, enemy_element, enemy_card_ids = [], enemy_features=None):
         enemy_probs = self.read_enemy(enemy_card_ids, enemy_features)
         if enemy_probs is not None and self.matchups is not None and len(self.matchups):
             return self.counter_from_matchups(enemy_probs)
@@ -131,7 +132,7 @@ class Recommender:
         reason = f"Most likely facing {enemy} ({enemy_probs.max():.0%}). {best} wins about {expected[best]:.0%} of those games."
         return self.result(counter_el, best, self.typical_deck(best), 
                            win_prob=float(expected[best]), 
-                           confidence=float(enemy_probs.max(), reason=reason))
+                           confidence=float(enemy_probs.max()), reason=reason)
     
     # counter from card weaknesses (no win rate data)
     def counter_element(self, enemy_element, enemy_card_ids):
@@ -153,8 +154,8 @@ class Recommender:
     
     # determines the strength of a pool of cards
     def pool_strength(self, element):
-        rows = self.archetypes[self.archetypes["main_element"] == element] if self.archetypes is not None else []
-        return None if len(rows) == 0 else rows.sort_values("n_decks").iloc[-1]["archetype"]
+        lines = self.evolution_lines(element, None)
+        return lines[0][0] if lines else -np.inf
     
     # generates a typical deck based on the deck's archetype
     def typical_deck(self, archetype):
@@ -164,7 +165,13 @@ class Recommender:
         return self.order([(cid, int(n)) for cid, n in deck[deck > 0].items()])
     
     # build deck from the card pool
-    def card_score(self, element, enemy_element):
+    def card_score(self, card, enemy_element):
+        # determines card score based on its usability and flexibility
+        score = card["health"] + 30 * card["is_ex"] - 10 * card["retreatCost"]
+        return (score - 40 if enemy_element and 
+                card["weakness"] == enemy_element else score)
+    
+    def evolution_lines(self, element, enemy_element):
         #[(score, [basic, stage 1, stage 2 card ids])], best first. Line is scored by its top card
         pokemon = self.primary[self.primary["type"] == "pokemon"].set_index("name_key")
         lines = []
@@ -203,10 +210,18 @@ class Recommender:
         for key in staples:
             if key in self.lookup.index and sum(deck.values()) < config.DECK_SIZE:
                 deck[self.lookup[key]] = min(2, config.DECK_SIZE - sum(deck.values()))
+        # handle failed deck build
         if sum(deck.values()) != config.DECK_SIZE:
-            raise ValueError(f"could not fill a {element} deck ({sum(deck.values())} cards")
+            raise ValueError(f"could not fill a {element} deck ({sum(deck.values())}) cards")
         
         return self.order(list(deck.items()))
+    
+    # most common archetype whose main attacker is this element
+    def archetype_for(self, element):
+        rows = (self.archetypes[self.archetypes["main_element"] == element]
+            if self.archetypes is not None else [])
+        return None if len(rows) == 0 else rows.sort_values("n_decks"
+                                                        ).iloc[-1]["archetype"]
     
     # orders the deck, placing pokemon first
     def order(self, deck):
@@ -230,7 +245,7 @@ class Recommender:
 # Loads the recommender    
 def load_recommender():
     read = lambda path: pd.read_csv(path) if path.exists() else None
-    return Recommender(load_cards(), pd.read_csv(config.TYPE_CART_CSV, index_col="attacker"),
+    return Recommender(load_cards(), pd.read_csv(config.TYPE_CHART_CSV, index_col="attacker"),
                        archetypes=read(config.ARCHETYPES_CSV),
                        deck_matrix=read(config.DECK_MATRIX_CSV),
                        matchups=read(config.MATCHUPS_CLEAN_CSV),
