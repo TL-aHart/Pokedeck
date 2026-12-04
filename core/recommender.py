@@ -93,7 +93,7 @@ class Recommender:
         
     # determine a counter for an enemy deck
     def counter(self, enemy_element, enemy_card_ids = [], enemy_features=None):
-        enemy_probs = self.read_enemy(enemy_card_ids, enemy_features)
+        enemy_probs = self.read_enemy(enemy_element, enemy_card_ids, enemy_features)
         if enemy_probs is not None and self.matchups is not None and len(self.matchups):
             return self.counter_from_matchups(enemy_probs)
         
@@ -109,23 +109,28 @@ class Recommender:
             reason=reason)
             
     # determines who we are playing against
-    def read_enemy(self, enemy_card_ids, enemy_features):
-        #returns Series archetype -> probability or None when there is no deck data to base 
-        #   a decision off of
+    def read_enemy(self, enemy_element, enemy_card_ids, enemy_features):
+        # Series archetype -> probability, or None when the input can't identify a deck
         if self.model is not None and enemy_features is not None:
             X = enemy_features.reindex(columns=self.model.feature_names_in_, fill_value=0)
-            return pd.Series(self.model.predict_proba(X)[0], index=self.model.classes_)
+            probs = pd.Series(self.model.predict_proba(X)[0], index=self.model.classes_)
+            return self._normalize(probs.drop(config.OTHER_LABEL, errors="ignore"))
         if self.deck_matrix is not None and enemy_card_ids:
-            # scout mode: share each archetype's decks that play the cards
-            known = [c for c in enemy_card_ids if c in self.deck_matrix.columns]
+            pokemon = set(self.cards.loc[self.cards["type"] == "pokemon", "card_id"])
+            known = [c for c in enemy_card_ids if c in pokemon and c in self.deck_matrix.columns]
             if known:
-                seen = (self.deck_matrix[known] > 0).mean(axis=1).groupby(self.deck_matrix["label"]
-                    ).mean()
-                if seen.sum() > 0:
-                    return seen / seen.sum()
-        
-        # by default return None
+                seen = (self.deck_matrix[known] > 0).mean(axis=1).groupby(self.deck_matrix["label"]).mean()
+                seen = seen.drop(config.OTHER_LABEL, errors="ignore")
+                if self.archetypes is not None:
+                    same = self.archetypes.loc[self.archetypes["main_element"] == enemy_element, "archetype"]
+                    seen = seen[seen.index.isin(same)]
+                return self._normalize(seen)
         return None
+        # by default return None
+
+    @staticmethod
+    def _normalize(probs):
+        return probs / probs.sum() if len(probs) and probs.sum() > 0 else None
         
     # determine counter from scraped win rates
     def counter_from_matchups(self, enemy_probs):
@@ -156,7 +161,7 @@ class Recommender:
         reason = None
         if len(seen):
             hits = int((seen["weakness"] == best).sum())
-            reason = (f"{hits} of the {len(seen)} enemy Pokemon you saw are weask to "
+            reason = (f"{hits} of the {len(seen)} enemy Pokemon you saw are weak to "
                 f"{best.capitalize()}." if hits else None)
         return best, reason
     
@@ -229,10 +234,10 @@ class Recommender:
     
     # most common archetype whose main attacker is this element
     def archetype_for(self, element):
-        rows = (self.archetypes[self.archetypes["main_element"] == element]
-            if self.archetypes is not None else [])
-        return None if len(rows) == 0 else rows.sort_values("n_decks"
-                                                        ).iloc[-1]["archetype"]
+        if self.archetypes is None:
+            return None
+        rows = self.archetypes[(self.archetypes["main_element"] == element) & (self.archetypes["archetype"] != config.OTHER_LABEL)]
+        return None if rows.empty else rows.sort_values("n_decks").iloc[-1]["archetype"]
     
     # orders the deck, placing pokemon first
     def order(self, deck):

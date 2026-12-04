@@ -117,4 +117,12 @@ def test_deck_mode_with_in_memory_decks(rec):
     # dragon line
     charizard_line = [cid for cid, _ in rec.build_deck("fire", None)][:3]
     assert full.counter("fire", charizard_line)["archetype"] == "water deck" # scout mode
-    
+
+    # a staple-only scout must not override the chosen type
+    staple = rec.lookup["poke ball"]
+    assert full.counter("water", [staple])["counter_element"] == rec.counter("water")["counter_element"]
+
+    # "other" is never picked, even when it's the biggest group
+    big_other = pd.concat([archetypes, pd.DataFrame(
+        [{"archetype": config.OTHER_LABEL, "n_decks": 99, "main_element": "water"}])])
+    assert Recommender(rec.cards, rec.chart, big_other, matrix).archetype_for("water") == "water deck"
