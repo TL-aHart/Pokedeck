@@ -8,7 +8,7 @@ Cards (github) always run. Deck stages run when data/raw/decks.csv exists
 Outputs: data/processed, out/figures, out/summary.txt
 """
 
-from core import config, explore_data, features, load_data, split_data, type_chart
+from core import config, explore_data, features, load_data, recommender, split_data, type_chart
 from core.clean_data import clean_cards, clean_decks, clean_matchups
 
 
@@ -28,8 +28,6 @@ def run():
     names = cards.set_index("card_id")["name_key"]
     split_data.split_dataset(pokemon, "pokemon_cards", groups=pokemon["id"].map(names))
     explore_data.explore_cards(dataset, cards, card_features, chart)
-
-    # PLUG IN FOR REILLY: ml cluster, classify, recommendion process here, read data with core.utils.load_split
 
     # decks
     raw_decks = load_data.load_decks()
@@ -52,6 +50,7 @@ def run():
         raw_matchups = load_data.load_matchups()
         if raw_matchups is not None:
             clean_matchups(raw_matchups, decks).to_csv(config.MATCHUPS_CLEAN_CSV, index=False)
+        recommender.run()
     print("main: done")
 
 

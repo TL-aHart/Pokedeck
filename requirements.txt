@@ -7,3 +7,5 @@ joblib
 pytest
 flask>=3.0
 openpyxl>=3.1
+playwright
+beautifulsoup4
