@@ -2,7 +2,7 @@
 File name: recommender.py
 Course: CMPSC 445 Fall 2026
 Description:
-    recommend_counter(enemy_element, enemy_card_ids, enemy_features=None): 
+    recommend_counter(enemy_element, enemy_card_ids, enemy_features=None):
         counter deck for the web app
         step 1 (read the enemy): archetype classifier on deck features, else
             element + known card
@@ -273,3 +273,9 @@ def recommend_counter(enemy_element, enemy_card_ids, enemy_features=None):
         _recommender = load_recommender()
     
     return _recommender.counter(enemy_element, enemy_card_ids, enemy_features)
+
+
+def run():
+    global _recommender
+    train_archetype_model("decks")
+    _recommender = None

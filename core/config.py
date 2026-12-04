@@ -12,7 +12,9 @@ RAW_DIR = ROOT / "data" / "raw"
 PROCESSED_DIR = ROOT / "data" / "processed"
 SPLIT_DIR = PROCESSED_DIR / "splits"
 FIGURES_DIR = ROOT / "out" / "figures"
+MODELS_DIR = ROOT / "out" / "models"
 SUMMARY_TXT = ROOT / "out" / "summary.txt"
+ARCHETYPE_MODEL = MODELS_DIR / "archetype_rf.joblib"
 
 # github source (flibustier pokemon-tcg-pocket-database, MIT)
 GITHUB_URL = "https://raw.githubusercontent.com/flibustier/pokemon-tcg-pocket-database/main/dist/"
@@ -46,5 +48,5 @@ STAGES = ["basic", "1", "2"]
 RANDOM_STATE = 42
 N_FOLDS = 5 # 60/20/20 split = 3 train folds, 1 val fold, 1 test fold
 CARD_LABEL = "element" # PLUG IN: any card column to predict
-MIN_DECKS_PER_ARCHETYPE = 8 # rarer archetypes merge into other
+MIN_DECKS_PER_ARCHETYPE = 2 # rarer archetypes merge into other
 OTHER_LABEL = "other"
