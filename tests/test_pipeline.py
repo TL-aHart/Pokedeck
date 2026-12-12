@@ -93,7 +93,7 @@ def test_deck_plug_in_with_in_memory_decks():
     rng = np.random.default_rng(config.RANDOM_STATE)
     rows = []
     for a in range(3):
-        for d in range(config.MIN_DECKS_PER_ARCHETYPE + 2):
+        for d in range(max(config.MIN_DECKS_PER_ARCHETYPE + 2, config.N_FOLDS)):
             for name in rng.choice(pool, 10, replace=False):
                 rows.append({"deck_id": f"t{a}_{d}", "archetype": f"A{a}", "card_name": name, "count": 2})
     decks, deck_cards = clean_decks(pd.DataFrame(rows), cards)

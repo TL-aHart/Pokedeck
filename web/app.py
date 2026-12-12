@@ -11,6 +11,10 @@ import pandas as pd
 from web.recommend import TYPES, recommend, type_icon, PRIMARY, CARDS, deck_from_upload, to_ui, to_card_ids
 
 app = Flask(__name__)
+@app.errorhandler(500)
+def server_error(e):
+    app.logger.exception("recommender failed")
+    return jsonify(error="The recommender hit a problem. Check the server log."), 500
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024  # 5 MB upload cap
 
 CARD_DB = {

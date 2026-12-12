@@ -140,7 +140,7 @@
         fd.append('file', state.file.raw);
         res = await fetch('/api/recommend/upload', { method: 'POST', body: fd });
       }
-      const data = await res.json();
+      const data = await res.json().catch(() => ({ error: `Server error (${res.status}).` }));
       if (!res.ok) throw new Error(data.error || 'Something went wrong.');
       renderResult(data);
     } catch (e) {
