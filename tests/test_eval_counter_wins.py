@@ -134,7 +134,7 @@ def evaluate_counter_wins(split="test", holdout_frac=0.2, random_state=42):
 
     # Optional held-out matchup split to avoid evaluating on the same table used to pick
     holdout_rec = None
-    _, raw_holdout = None, None
+    raw_holdout = None
     if matchups is not None and len(matchups) >= 10:
         rng = np.random.default_rng(random_state)
         perm = rng.permutation(len(matchups))
@@ -166,7 +166,11 @@ def evaluate_counter_wins(split="test", holdout_frac=0.2, random_state=42):
     for idx in range(total):
         row_df = X_features.iloc[[idx]]
         true_arch = y_eval.iloc[idx] if y_eval is not None else None
-        true_el = archetype_to_el.get(true_arch, config.ENERGY_TYPES[0])
+        true_el = (
+            archetype_to_el[true_arch]
+            if pd.notna(true_arch) and true_arch in archetype_to_el
+            else config.ENERGY_TYPES[0]
+        )
 
         # Use true enemy element here so enemy_element isn't leaked from model.predict
         res = rec.counter(
@@ -182,7 +186,11 @@ def evaluate_counter_wins(split="test", holdout_frac=0.2, random_state=42):
             if win_prob > 0.5:
                 argmax_wins_over_50 += 1
 
-        enemy_probs = rec.read_enemy([], row_df)
+        enemy_probs = rec.read_enemy(
+            enemy_element=true_el,
+            enemy_card_ids=[],
+            enemy_features=row_df,
+        )
         if enemy_probs is not None and chosen_arch is not None:
             obs_shares.append(_observed_weight_share(chosen_arch, enemy_probs, raw_all))
 
@@ -213,7 +221,11 @@ def evaluate_counter_wins(split="test", holdout_frac=0.2, random_state=42):
                 if direct_h > 0.5:
                     holdout_wins_over_50 += 1
 
-    argmax_pct = (argmax_wins_over_50 / total * 100.0) if total else 0.0
+    argmax_pct = (
+        (argmax_wins_over_50 / argmax_with_prob * 100.0)
+        if argmax_with_prob
+        else 0.0
+    )
     mean_obs_share = (np.mean(obs_shares) * 100.0) if obs_shares else 0.0
     non_argmax_pct = (
         (non_argmax_wins_over_50 / non_argmax_with_prob * 100.0)
