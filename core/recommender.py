@@ -26,6 +26,7 @@ from sklearn.model_selection import GridSearchCV, PredefinedSplit
 from core import config
 from core.type_chart import type_advantage
 from core.utils import NON_FEATURES, load_cards, load_split
+from core.explore_data import explore_confusion_matrix
 
 STAPLES = ["professor's research", "poke ball", "sabrina", "giovanni",
             "x speed", "potion", "red card", "cyrus"]
@@ -68,6 +69,7 @@ def train_archetype_model (name="decks"):
                     pd.concat([X_train, X_val]), pd.concat([y_train, y_val]))
     baseline=DummyClassifier(strategy="most_frequent").fit(X_train, y_train).score(X_test, y_test)
     test_pred = model.predict(X_test)
+    explore_confusion_matrix(y_test, test_pred)
     
     # test the model against the baseline
     print(f"recommender: test accuracy {accuracy_score(y_test, test_pred):.3f} "
