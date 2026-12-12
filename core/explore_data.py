@@ -4,6 +4,7 @@ Course: CMPSC 445 Fall 2026
 Description:
 explore_cards: out/summary.txt (missing values, statistics, outliers) and card figures
 explore_decks: deck figures, only when real decks exist
+explore_confusion_matrix: confusion matrix figure for top archetypes on test predictions
 Figures save to out/figures
 """
 
@@ -11,8 +12,11 @@ import matplotlib
 matplotlib.use("Agg")
 from matplotlib.colors import LinearSegmentedColormap
 import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
 from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
+from sklearn.metrics import confusion_matrix
 from sklearn.preprocessing import StandardScaler
 
 from core import config
@@ -197,7 +201,7 @@ def explore_decks(deck_dataset):
     X = deck_dataset.drop(columns=["id", "label"])
     X = X.loc[:, X.std() > 0]
     counts = deck_dataset["label"].value_counts()
-    top_n = getattr(config, "TOP_N_ARCHETYPES_CHART", 25)
+    top_n = getattr(config, "TOP_N_ARCHETYPES_CHART", 10)
     top_counts = counts.head(top_n)
     _barh(
         top_counts.index,
@@ -256,3 +260,44 @@ def explore_decks(deck_dataset):
     ax.plot(list(ks), inertia, color=BLUE, linewidth=2, marker="o")
     ax.set(title="K-means elbow preview", xlabel="k", ylabel="inertia")
     _save(fig, "fig08_kmeans_elbow.png")
+
+
+def explore_confusion_matrix(y_true, y_pred, top_n=10, name="fig09_confusion_matrix.png"):
+    # Focuses on the top_n most frequent test archetypes so the matrix stays readable
+    y_true_s = pd.Series(y_true).reset_index(drop=True)
+    y_pred_s = pd.Series(y_pred).reset_index(drop=True)
+    top_labels = list(y_true_s.value_counts().head(top_n).index)
+
+    y_true_grouped = y_true_s.where(y_true_s.isin(top_labels), "Other")
+    y_pred_grouped = y_pred_s.where(y_pred_s.isin(top_labels), "Other")
+    labels = top_labels + ["Other"]
+
+    cm = confusion_matrix(y_true_grouped, y_pred_grouped, labels=labels)
+    n = len(labels)
+    fig, ax = plt.subplots(figsize=(max(7.5, 0.7 * n), max(6.5, 0.6 * n)))
+    im = ax.imshow(cm, cmap=SEQUENTIAL, vmin=0)
+    ax.set_xticks(range(n), labels, rotation=45, ha="right")
+    ax.set_yticks(range(n), labels)
+    ax.grid(False)
+
+    thresh = cm.max() / 2.0 if cm.max() > 0 else 0
+    for i in range(n):
+        for j in range(n):
+            if cm[i, j] > 0:
+                ax.text(
+                    j,
+                    i,
+                    f"{cm[i, j]:d}",
+                    ha="center",
+                    va="center",
+                    fontsize=8,
+                    color="#ffffff" if cm[i, j] > thresh else INK,
+                )
+
+    ax.set(
+        title=f"Archetype classifier confusion matrix (top {len(top_labels)} + Other)",
+        xlabel="predicted archetype",
+        ylabel="true archetype",
+    )
+    fig.colorbar(im, ax=ax, shrink=0.8, label="test decks")
+    _save(fig, name)
